@@ -130,6 +130,7 @@ dependencies {
 	coreLibraryDesugaring libs.desugar.jdk.libs
 	implementation libs.kotlin.stdlib
 	implementation libs.kotlinx.coroutines.android
+	implementation libs.mlkit.text.recognition
 	implementation libs.kotlinx.coroutines.guava
 
 	implementation libs.androidx.appcompat
