@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.reader.domain
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
 import androidx.annotation.AnyThread
@@ -183,6 +184,25 @@ class PageLoader @Inject constructor(
 
 	suspend fun loadPage(page: MangaPage, force: Boolean): Uri {
 		return loadPageAsync(page, force).await()
+	}
+
+	/**
+	 * Decodes a cached page only for OCR. The returned bitmap is owned by the caller
+	 * and must be recycled after translation to limit memory use on low-RAM devices.
+	 */
+	suspend fun decodePageBitmap(uri: Uri): Bitmap = runInterruptible(Dispatchers.IO) {
+		if (uri.isZipUri()) {
+			val archive = File(requireNotNull(uri.schemeSpecificPart))
+			ZipFile(archive).use { zip ->
+				val entry = zip.getEntry(uri.fragment)
+					?: throw IOException("Page image not found in archive")
+				zip.getInputStream(entry).use { input ->
+					BitmapDecoderCompat.decode(input, MimeTypes.getMimeTypeFromExtension(entry.name))
+				}
+			}
+		} else {
+			BitmapDecoderCompat.decode(uri.toFile())
+		}
 	}
 
 	@CheckResult
