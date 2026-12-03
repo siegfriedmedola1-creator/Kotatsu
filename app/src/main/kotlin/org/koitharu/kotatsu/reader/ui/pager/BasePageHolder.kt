@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import com.davemorrissey.labs.subscaleview.DefaultOnImageEventListener
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -264,6 +265,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 					}
 				}
 			} catch (error: Throwable) {
+				if (error is CancellationException) throw error
 				withContext(Dispatchers.Main) {
 					if (boundData?.id == page.id) {
 						Toast.makeText(context, "Traduction impossible : ${error.message ?: "erreur inconnue"}", Toast.LENGTH_LONG).show()
