@@ -247,9 +247,10 @@ abstract class BasePageHolder<B : ViewBinding>(
 			val translator = MlKitEnglishFrenchTranslator()
 			try {
 				val uri = pageLoader.loadPage(page.toMangaPage(), force = false)
-				bitmap = pageLoader.decodePageBitmap(uri)
+				val pageBitmap = pageLoader.decodePageBitmap(uri)
+				bitmap = pageBitmap
 				val translated = PageTranslationPipeline(recognizer, translator)
-					.translateEnglishPage(bitmap)
+					.translateEnglishPage(pageBitmap)
 				withContext(Dispatchers.Main) {
 					if (boundData?.id == page.id) {
 						val message = if (translated.isEmpty()) {
