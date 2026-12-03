@@ -4,7 +4,13 @@ import android.content.ComponentCallbacks2
 import android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.view.Gravity
 import android.view.View
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.annotation.CallSuper
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -14,7 +20,10 @@ import androidx.viewbinding.ViewBinding
 import com.davemorrissey.labs.subscaleview.DefaultOnImageEventListener
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
@@ -27,6 +36,9 @@ import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.databinding.LayoutPageInfoBinding
 import org.koitharu.kotatsu.parsers.util.ifZero
 import org.koitharu.kotatsu.reader.domain.PageLoader
+import org.koitharu.kotatsu.reader.domain.translation.MlKitEnglishFrenchTranslator
+import org.koitharu.kotatsu.reader.domain.translation.MlKitLatinTextRecognizer
+import org.koitharu.kotatsu.reader.domain.translation.PageTranslationPipeline
 import org.koitharu.kotatsu.reader.ui.config.ReaderSettings
 import org.koitharu.kotatsu.reader.ui.pager.vm.PageState
 import org.koitharu.kotatsu.reader.ui.pager.vm.PageViewModel
@@ -34,7 +46,7 @@ import org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonHolder
 
 abstract class BasePageHolder<B : ViewBinding>(
 	protected val binding: B,
-	loader: PageLoader,
+	private val pageLoader: PageLoader,
 	readerSettingsProducer: ReaderSettings.Producer,
 	networkState: NetworkState,
 	exceptionResolver: ExceptionResolver,
@@ -42,7 +54,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 ) : LifecycleAwareViewHolder(binding.root, lifecycleOwner), DefaultOnImageEventListener, ComponentCallbacks2 {
 
 	protected val viewModel = PageViewModel(
-		loader = loader,
+		loader = pageLoader,
 		settingsProducer = readerSettingsProducer,
 		networkState = networkState,
 		exceptionResolver = exceptionResolver,
@@ -59,6 +71,29 @@ abstract class BasePageHolder<B : ViewBinding>(
 
 	var boundData: ReaderPage? = null
 		private set
+
+	private var translationJob: Job? = null
+	private val translationButton: Button? = if (this !is WebtoonHolder && itemView is FrameLayout) {
+		Button(context).apply {
+			text = "Traduire"
+			isAllCaps = false
+			visibility = View.GONE
+			setOnClickListener { startPageTranslation() }
+			val margin = (12 * resources.displayMetrics.density).toInt()
+			(itemView as FrameLayout).addView(
+				this,
+				FrameLayout.LayoutParams(
+					FrameLayout.LayoutParams.WRAP_CONTENT,
+					FrameLayout.LayoutParams.WRAP_CONTENT,
+				).apply {
+					gravity = Gravity.TOP or Gravity.END
+					setMargins(margin, margin, margin, margin)
+				},
+			)
+		}
+	} else {
+		null
+	}
 
 	init {
 		lifecycleScope.launch(Dispatchers.Main) {
@@ -137,6 +172,9 @@ abstract class BasePageHolder<B : ViewBinding>(
 
 	@CallSuper
 	open fun onRecycled() {
+		translationJob?.cancel()
+		translationJob = null
+		translationButton?.visibility = View.GONE
 		viewModel.onRecycle()
 		ssiv.recycle()
 	}
@@ -162,6 +200,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 			bindingInfo.progressBar.isIndeterminate = true
 			bindingInfo.textViewStatus.setText(R.string.loading_)
 		}
+		translationButton?.visibility = if (state is PageState.Shown) View.VISIBLE else View.GONE
 		when (state) {
 			is PageState.Converting -> {
 				bindingInfo.textViewStatus.setText(R.string.processing_)
@@ -192,6 +231,53 @@ abstract class BasePageHolder<B : ViewBinding>(
 			}
 
 			is PageState.Shown -> Unit
+		}
+	}
+
+	private fun startPageTranslation() {
+		val page = boundData ?: return
+		if (translationJob?.isActive == true) return
+		val button = translationButton ?: return
+		button.isEnabled = false
+		button.text = "Traduction…"
+		translationJob = lifecycleScope.launch(Dispatchers.Default) {
+			var bitmap: Bitmap? = null
+			val recognizer = MlKitLatinTextRecognizer()
+			val translator = MlKitEnglishFrenchTranslator()
+			try {
+				val uri = pageLoader.loadPage(page.toMangaPage(), force = false)
+				bitmap = pageLoader.decodePageBitmap(uri)
+				val translated = PageTranslationPipeline(recognizer, translator)
+					.translateEnglishPage(bitmap)
+				withContext(Dispatchers.Main) {
+					if (boundData?.id == page.id) {
+						val message = if (translated.isEmpty()) {
+							"Aucun texte anglais détecté sur cette page."
+						} else {
+							translated.joinToString("\n\n") { it.targetText }
+						}
+						AlertDialog.Builder(context)
+							.setTitle("Traduction française")
+							.setMessage(message)
+						.setPositiveButton("Fermer", null)
+						.show()
+					}
+				}
+			} catch (error: Throwable) {
+				withContext(Dispatchers.Main) {
+					if (boundData?.id == page.id) {
+						Toast.makeText(context, "Traduction impossible : ${error.message ?: "erreur inconnue"}", Toast.LENGTH_LONG).show()
+					}
+				}
+			} finally {
+				bitmap?.takeUnless { it.isRecycled }?.recycle()
+				recognizer.close()
+				translator.close()
+				withContext(Dispatchers.Main) {
+					button.isEnabled = true
+					button.text = "Traduire"
+				}
+			}
 		}
 	}
 
