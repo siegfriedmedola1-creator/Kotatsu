@@ -27,7 +27,7 @@ class MlKitLatinTextRecognizer : TextRecognizer, AutoCloseable {
 				RecognizedText(
 					text = line.text,
 					bounds = RectF(bounds),
-					confidence = (line.confidence ?: 0f).coerceIn(0f, 1f),
+					confidence = (line.confidence ?: 0.5f).coerceIn(0f, 1f),
 				)
 			}
 		}
