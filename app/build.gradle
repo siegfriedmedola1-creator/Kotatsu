@@ -131,6 +131,7 @@ dependencies {
 	implementation libs.kotlin.stdlib
 	implementation libs.kotlinx.coroutines.android
 	implementation libs.mlkit.text.recognition
+	implementation libs.mlkit.translate
 	implementation libs.kotlinx.coroutines.guava
 
 	implementation libs.androidx.appcompat
