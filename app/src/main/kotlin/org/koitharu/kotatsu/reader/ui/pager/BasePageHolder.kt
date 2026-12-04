@@ -41,6 +41,7 @@ import org.koitharu.kotatsu.reader.domain.translation.MlKitEnglishFrenchTranslat
 import org.koitharu.kotatsu.reader.domain.translation.MlKitLatinTextRecognizer
 import org.koitharu.kotatsu.reader.domain.translation.PageTranslationPipeline
 import org.koitharu.kotatsu.reader.ui.config.ReaderSettings
+import org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonHolder
 import org.koitharu.kotatsu.reader.ui.pager.vm.PageState
 import org.koitharu.kotatsu.reader.ui.pager.vm.PageViewModel
 
