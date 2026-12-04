@@ -35,10 +35,20 @@ class MlKitLatinTextRecognizer : TextRecognizer, AutoCloseable {
 			lines.forEach { line ->
 				val lineBounds = line.boundingBox ?: return@forEach
 				if (!hasBounds) {
-					bounds.set(lineBounds)
+					bounds.set(
+						lineBounds.left.toFloat(),
+						lineBounds.top.toFloat(),
+						lineBounds.right.toFloat(),
+						lineBounds.bottom.toFloat(),
+					)
 					hasBounds = true
 				} else {
-					bounds.union(lineBounds)
+					bounds.union(
+						lineBounds.left.toFloat(),
+						lineBounds.top.toFloat(),
+						lineBounds.right.toFloat(),
+						lineBounds.bottom.toFloat(),
+					)
 				}
 			}
 			if (!hasBounds) return@mapNotNull null
