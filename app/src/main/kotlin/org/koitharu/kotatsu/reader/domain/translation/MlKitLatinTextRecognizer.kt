@@ -11,8 +11,13 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * On-device English/Latin OCR powered by the bundled ML Kit Latin model.
- * Call from a worker coroutine. Bounds use the supplied bitmap coordinate space.
+ * On-device Latin OCR.
+ *
+ * ML Kit examines the page to locate text, but this recognizer returns only detected
+ * written-text regions. Lines belonging to the same ML Kit text block are combined,
+ * so the translation stage works on text groups instead of translating every line
+ * independently. This is a text-focused first step; it does not yet prove that a
+ * region is geometrically enclosed by a speech balloon.
  */
 class MlKitLatinTextRecognizer : TextRecognizer, AutoCloseable {
 
@@ -21,15 +26,33 @@ class MlKitLatinTextRecognizer : TextRecognizer, AutoCloseable {
 	override suspend fun recognize(bitmap: Bitmap): List<RecognizedText> {
 		val image = InputImage.fromBitmap(bitmap, 0)
 		val result = recognizer.process(image).awaitResult()
-		return result.textBlocks.flatMap { block ->
-			block.lines.mapNotNull { line ->
-				val bounds = line.boundingBox ?: return@mapNotNull null
-				RecognizedText(
-					text = line.text,
-					bounds = RectF(bounds),
-					confidence = (line.confidence ?: 0.5f).coerceIn(0f, 1f),
-				)
+		return result.textBlocks.mapNotNull { block ->
+			val lines = block.lines
+			if (lines.isEmpty()) return@mapNotNull null
+
+			val bounds = RectF()
+			var hasBounds = false
+			lines.forEach { line ->
+				val lineBounds = line.boundingBox ?: return@forEach
+				if (!hasBounds) {
+					bounds.set(lineBounds)
+					hasBounds = true
+				} else {
+					bounds.union(lineBounds)
+				}
 			}
+			if (!hasBounds) return@mapNotNull null
+
+			val text = lines.joinToString(separator = "\n") { it.text.trim() }
+			if (text.isBlank()) return@mapNotNull null
+
+			val confidences = lines.mapNotNull { it.confidence }
+			RecognizedText(
+				text = text,
+				bounds = bounds,
+				confidence = if (confidences.isEmpty()) 0.5f
+				else confidences.average().toFloat().coerceIn(0f, 1f),
+			)
 		}
 	}
 
