@@ -43,7 +43,6 @@ import org.koitharu.kotatsu.reader.domain.translation.PageTranslationPipeline
 import org.koitharu.kotatsu.reader.ui.config.ReaderSettings
 import org.koitharu.kotatsu.reader.ui.pager.vm.PageState
 import org.koitharu.kotatsu.reader.ui.pager.vm.PageViewModel
-import org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonHolder
 
 abstract class BasePageHolder<B : ViewBinding>(
 	protected val binding: B,
@@ -76,7 +75,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 		private set
 
 	private var translationJob: Job? = null
-	private val translationButton: Button? = if (this !is WebtoonHolder && itemView is FrameLayout) {
+	private val translationButton: Button? = if (itemView is FrameLayout) {
 		Button(context).apply {
 			text = "Traduire"
 			isAllCaps = false
