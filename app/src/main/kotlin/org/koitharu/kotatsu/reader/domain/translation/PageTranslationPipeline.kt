@@ -12,6 +12,7 @@ class PageTranslationPipeline(
 	private val textRecognizer: TextRecognizer,
 	private val textTranslator: TextTranslator,
 	private val minimumConfidence: Float = 0.25f,
+	private val balloonFilter: SpeechBalloonCandidateFilter = SpeechBalloonCandidateFilter(),
 ) {
 
 	suspend fun translateEnglishPage(bitmap: Bitmap): List<TranslatedText> {
@@ -21,7 +22,8 @@ class PageTranslationPipeline(
 			it.text.isNotBlank() &&
 			it.confidence >= minimumConfidence &&
 			it.bounds.width() > 0f &&
-			it.bounds.height() > 0f
+			it.bounds.height() > 0f &&
+				balloonFilter.isLikelySpeechBalloon(bitmap, it.bounds)
 		}
 		if (candidates.isEmpty()) return emptyList()
 
