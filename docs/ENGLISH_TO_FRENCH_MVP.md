@@ -65,3 +65,21 @@ Acceptance checks before claiming M2 complete:
 5. Borderless, dark, colored, and irregular balloons are evaluated separately; failure cases are recorded rather than silently treated as supported.
 
 The supplied screenshot is a visual reference, not a machine-readable ground-truth dataset. Automated accuracy claims require the original manga page and manually annotated balloon/text regions.
+
+## Visual validation case: colored vertical webtoon with stylized lettering
+A second user-provided reader screenshot shows a narrow, vertically scrolling, colored webtoon page. It contains highly stylized large lettering in an irregular, jagged speech area (example dialogue: “YOU... PREACHEROUS BASTARD!!”), alongside separate graphic sound-effect lettering and action marks.
+
+Expected classification for this case:
+- Do not assume speech balloons are oval, white, or bounded by a regular dark outline.
+- Include the large stylized spoken dialogue even when its balloon/lettering region is irregular and integrated into the artwork.
+- Exclude sound-effect lettering, impact marks, speed lines, decorative strokes, and the reader's chapter/page/zoom/status UI.
+- Preserve colored artwork and vertical reading order; do not let narrow page width or tall aspect ratio distort region coordinates.
+- Treat dialogue classification and OCR readability as separate checks: a dialogue region may be correctly located even when its decorative font is difficult for the OCR engine.
+
+Additional acceptance checks:
+1. A jagged/irregular dialogue balloon is not rejected merely because it lacks an oval outline.
+2. Sound-effect lettering is not automatically translated as dialogue just because OCR recognizes characters.
+3. Region coordinates remain correct on narrow, tall webtoon pages and at different reader zoom levels.
+4. Low-confidence stylized lettering is surfaced for correction or left untranslated rather than replaced with guessed text.
+
+This screenshot is a reader capture, not the original page bitmap or annotated training data. It establishes a required visual case but cannot by itself validate detection accuracy.
