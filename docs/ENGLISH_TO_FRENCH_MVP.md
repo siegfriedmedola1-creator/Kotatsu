@@ -1,39 +1,48 @@
-# English → French translation MVP
+# English → French manga translation
 
 ## Product priority
 The first supported direction is English to French. Japanese, Korean, and Chinese are later milestones.
 
-## MVP behaviour
+The product must focus on written dialogue inside speech balloons. It must not translate artwork, backgrounds, or the page indiscriminately.
+
+## Target behaviour
 - User explicitly requests translation for the current page.
-- OCR extracts English text and bounding boxes.
-- A provider translates the extracted text into French.
-- French text is displayed in aligned overlays.
-- The source page remains unchanged and can always be restored.
+- A lightweight page pass locates candidate written-text regions.
+- Speech-balloon detection/classification keeps only dialogue regions inside balloons.
+- OCR reads the text in those regions; lines in one region are grouped before translation.
+- A provider translates the extracted dialogue into French.
+- French text is fitted back into the corresponding balloon, replacing the source lettering only in a reversible display layer.
+- The original page remains unchanged and can always be restored.
 - Work is cancellable when the reader changes page.
 - Errors never prevent normal reading.
 - Results are cached using page identity, language pair, OCR version, and provider/model version.
 
 ## Architecture
-Keep the feature independent of page loading:
-1. TextRecognizer: bitmap → recognized text blocks and bounds.
-2. TextTranslator: source strings and language pair → translated strings.
-3. Renderer: original image + translated blocks → overlay.
-4. Cache: stable page key → translation result.
-5. Reader integration: user action, progress, cancellation, and error state.
+1. RegionDetector: page bitmap → candidate speech-balloon regions.
+2. TextRecognizer: selected regions → written text and bounds.
+3. TextTranslator: grouped dialogue and language pair → translated dialogue.
+4. Renderer: original page + translated lettering layer → display.
+5. Cache: stable page key → translation result.
+6. Reader integration: user action, progress, cancellation, and error state.
 
 ## Milestones
-- M1: English OCR + French translation overlay.
-- M2: bubble detection, text fitting, manual correction.
-- M3: Japanese, Korean, Chinese source recognition.
-- M4: bounded cache, optional next-page prefetch, offline reuse.
+- M1: text-only OCR, grouping lines into regions, English → French translation.
+- M2: actual speech-balloon detection/classification; exclude narration boxes, sound effects, signs, and decorative text unless explicitly selected.
+- M3: fit French text to balloon geometry, reversible source-text masking, and manual correction.
+- M4: Japanese, Korean, Chinese source recognition.
+- M5: bounded cache, optional next-page prefetch, offline reuse.
 
 ## Constraints
 - Preserve minSdk 23.
 - No OCR or network operation on the main thread.
+- Avoid retaining multiple full-resolution page bitmaps; crop and process selected regions where possible.
 - Never overwrite the original page.
 - Do not commit API keys.
 - Keep translation opt-in and cancellable.
 - Comply with the upstream GPL-3.0 license when distributing modified builds.
 
-## Current implementation note
-This document defines the MVP. OCR engine, translation provider, UI entry point, rendering, and tests still need implementation and validation by an Android build.
+## Implementation status and limitations
+- The current OCR implementation uses ML Kit to locate text on the page, then groups lines belonging to each ML Kit text block. It returns text and bounding boxes only.
+- This reduces line-by-line translation and keeps translation work limited to recognized text, but it does not yet identify speech-balloon boundaries. A text block is not guaranteed to be inside a speech balloon.
+- The current UI still shows translated text in a dialog. It does not yet replace lettering inside balloons.
+- The next major implementation task is speech-balloon region detection and classification, followed by OCR restricted to those regions.
