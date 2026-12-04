@@ -47,3 +47,21 @@ The product must focus on written dialogue inside speech balloons. It must not t
 - This first filter reduces translation of obvious non-balloon text, but M2 is not complete: proper balloon detection/classification and validation against real manga pages are still required.
 - The current UI still shows translated text in a dialog. It does not yet replace lettering inside balloons.
 - The next major implementation task is to validate and improve balloon detection against real manga pages, then crop selected regions before OCR and translation.
+
+## Visual validation case: monochrome manga page
+A user-provided reader screenshot shows several white oval speech balloons on a black-and-white manga page, plus speed lines and decorative marks. Use the underlying manga page (not the reader chrome) as a validation fixture when an original page image is available.
+
+Expected classification for this case:
+- Include dialogue inside the visible oval balloons, including short fragments such as questions and split dialogue across adjacent balloons.
+- Exclude speed lines, decorative marks, panel borders, and other non-dialogue artwork.
+- Do not treat the reader title, chapter label, status bar, or navigation controls as manga content.
+- Preserve the page and all artwork; only translated lettering may be drawn in a separate reversible overlay.
+
+Acceptance checks before claiming M2 complete:
+1. All clearly visible dialogue balloons on the fixture are detected.
+2. Speed lines, panel borders, and decorative marks are not returned as dialogue regions.
+3. Text from adjacent balloons remains assigned to the correct balloon and reading order.
+4. A page with no dialogue returns no translation candidates.
+5. Borderless, dark, colored, and irregular balloons are evaluated separately; failure cases are recorded rather than silently treated as supported.
+
+The supplied screenshot is a visual reference, not a machine-readable ground-truth dataset. Automated accuracy claims require the original manga page and manually annotated balloon/text regions.
