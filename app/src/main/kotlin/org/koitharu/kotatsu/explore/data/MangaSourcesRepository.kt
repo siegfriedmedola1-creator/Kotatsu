@@ -54,7 +54,7 @@ class MangaSourcesRepository @Inject constructor(
 
 	val allMangaSources: Set<MangaParserSource> = Collections.unmodifiableSet(
 		EnumSet.noneOf<MangaParserSource>(MangaParserSource::class.java).also {
-            MangaParserSource.entries.filterNotTo(it, MangaParserSource::isBroken)
+            MangaParserSource.entries.filterTo(it) { source -> source.locale == "fr" && !source.isBroken }
         }
 	)
 
@@ -62,20 +62,13 @@ class MangaSourcesRepository @Inject constructor(
 		assimilateNewSources()
 		val order = settings.sourcesSortOrder
 		return dao.findAll(!settings.isAllSourcesEnabled, order).toSources(settings.isNsfwContentDisabled, order)
-			.let { enabled ->
-				val external = getExternalSources()
-				val list = ArrayList<MangaSourceInfo>(enabled.size + external.size)
-				external.mapTo(list) { MangaSourceInfo(it, isEnabled = true, isPinned = true) }
-				list.addAll(enabled)
-				list
-			}
 	}
 
 	suspend fun getPinnedSources(): Set<MangaSource> {
 		assimilateNewSources()
 		val skipNsfw = settings.isNsfwContentDisabled
 		return dao.findAllPinned().mapNotNullToSet {
-			it.source.toMangaSourceOrNull()?.takeUnless { x -> skipNsfw && x.isNsfw() }
+			it.source.toMangaSourceOrNull()?.takeIf { x -> x in allMangaSources }?.takeUnless { x -> skipNsfw && x.isNsfw() }
 		}
 	}
 
@@ -150,7 +143,7 @@ class MangaSourcesRepository @Inject constructor(
 			},
 		) { skipNsfw, sources ->
 			sources.count {
-				it.source.toMangaSourceOrNull()?.let { s -> !skipNsfw || !s.isNsfw() } == true
+				it.source.toMangaSourceOrNull()?.let { s -> s in allMangaSources && (!skipNsfw || !s.isNsfw()) } == true
 			}
 		}.distinctUntilChanged().onStart { assimilateNewSources() }
 	}
@@ -179,12 +172,6 @@ class MangaSourcesRepository @Inject constructor(
 		}
 	}.flattenLatest()
 		.onStart { assimilateNewSources() }
-		.combine(observeExternalSources()) { enabled, external ->
-			val list = ArrayList<MangaSourceInfo>(enabled.size + external.size)
-			external.mapTo(list) { MangaSourceInfo(it, isEnabled = true, isPinned = true) }
-			list.addAll(enabled)
-			list
-		}
 
 	fun observeAll(): Flow<List<Pair<MangaSource, Boolean>>> = dao.observeAll().map { entities ->
 		val result = ArrayList<Pair<MangaSource, Boolean>>(entities.size)
